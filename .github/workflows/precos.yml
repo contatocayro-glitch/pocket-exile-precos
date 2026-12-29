@@ -1,0 +1,37 @@
+name: Atualizar preços
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [coletar.mjs, .github/workflows/precos.yml]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: precos
+
+jobs:
+  precos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node coletar.mjs
+      - name: Publicar
+        run: |
+          git config user.name "robo-de-precos"
+          git config user.email "actions@users.noreply.github.com"
+          git add precos.json
+          git diff --cached --quiet && exit 0
+          # Guarda um único registro de preço, para o repositório não crescer a cada hora
+          if [ "$(git log -1 --format=%s)" = "Preços" ]; then git commit --amend -m "Preços" -q; else git commit -m "Preços" -q; fi
+          git push --force-with-lease
